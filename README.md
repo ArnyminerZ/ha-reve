@@ -2,6 +2,7 @@
 
 Monitor public EV chargers listed on [Mapa Reve](https://www.mapareve.es) and get notified when an occupied one is free again.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ArnyminerZ&repository=ha-reve&category=integration)
@@ -13,6 +14,8 @@ Once installed and restarted, set it up with:
 **HACS (custom repository), manually:** HACS → ⋮ → *Custom repositories* → add `https://github.com/ArnyminerZ/ha-reve` as type *Integration* → install *Reve* → restart Home Assistant. Then *Settings → Devices & services → Add integration → Reve*.
 
 **Manual:** copy `custom_components/reve` into your Home Assistant `custom_components` folder and restart.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## How it works
 
@@ -67,9 +70,11 @@ Reve limits each key per hour: **standard keys 5 requests per URL and 1000 in to
 
 Home Assistant 2026.11 (config subentries, child devices, integration categories).
 
+<!-- ha-marketplace:exclude-start -->
 ## Development
 
 ```
 uv venv && uv pip install homeassistant pytest-homeassistant-custom-component
 pytest
 ```
+<!-- ha-marketplace:exclude-end -->
