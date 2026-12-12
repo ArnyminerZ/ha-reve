@@ -40,6 +40,23 @@ async def test_keys_used_in_turns() -> None:
     assert used == ["a", "b", "c", "a"]
 
 
+async def test_each_url_rotates_on_its_own() -> None:
+    """Two chargers and two keys: a charger must not get the same key on every cycle."""
+    api = ReveApi(None, ["a", "b"])
+    used: dict[str, list[str]] = {"/evses/1/status": [], "/evses/2/status": []}
+
+    async def fake(key, path, params=None):
+        used[path].append(key)
+        return {}
+
+    with patch.object(api, "_get_with_key", fake):
+        for _ in range(4):  # four polling cycles over both chargers
+            for path in used:
+                await api._get(path)
+    assert used["/evses/1/status"] == ["a", "b", "a", "b"]
+    assert used["/evses/2/status"] == ["a", "b", "a", "b"]
+
+
 async def test_rate_limited_key_is_skipped_and_rejected_key_dropped() -> None:
     api = ReveApi(None, ["a", "b", "c"])
     used = []

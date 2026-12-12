@@ -55,6 +55,11 @@ def parse_api_keys(raw: str | list[str] | None) -> list[str]:
     return list(dict.fromkeys(k for k in parts if k))
 
 
+def _build_url(path: str, params: dict[str, Any] | None = None) -> URL:
+    url = URL(f"{API_BASE_URL}{path}", encoded=True)
+    return url.with_query(params) if params else url
+
+
 DEFAULT_COOLDOWN = 60  # seconds a rate-limited key rests when the API gives no Retry-After
 
 
@@ -71,7 +76,7 @@ class ReveApi:
         self._api_keys = parse_api_keys(api_keys)
         if not self._api_keys:
             raise ValueError("At least one API key is required")
-        self._next = 0
+        self._next: dict[str, int] = {}  # per URL: index of the key to try first
         self._resting_until: dict[str, float] = {}
         self._rejected: set[str] = set()
 
@@ -79,27 +84,37 @@ class ReveApi:
     def key_count(self) -> int:
         return len(self._api_keys)
 
-    def _candidates(self) -> list[str]:
-        """Usable keys in turn order (rested ones first), advancing the rotation."""
+    def _candidates(self, url: str) -> list[str]:
+        """Usable keys in turn order for this URL (rested ones first).
+
+        Every URL rotates on its own: the per-URL quota is what limits polling, and
+        a shared counter would hand the same key to the same charger on every cycle
+        whenever the number of chargers is a multiple of the number of keys.
+        """
         n = len(self._api_keys)
-        order = [self._api_keys[(self._next + i) % n] for i in range(n)]
-        self._next = (self._next + 1) % n
+        start = self._next.get(url, 0)
+        order = [self._api_keys[(start + i) % n] for i in range(n)]
         now = time.monotonic()
         usable = [k for k in order if k not in self._rejected]
         ready = [k for k in usable if self._resting_until.get(k, 0) <= now]
         return ready or usable
 
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
-        candidates = self._candidates()
+        url = str(_build_url(path, params))
+        candidates = self._candidates(url)
         limited: ReveRateLimitError | None = None
         for key in candidates:
             try:
-                return await self._get_with_key(key, path, params)
+                result = await self._get_with_key(key, path, params)
             except ReveAuthError:
                 self._rejected.add(key)
             except ReveRateLimitError as err:
                 self._resting_until[key] = time.monotonic() + (err.retry_after or DEFAULT_COOLDOWN)
                 limited = err
+            else:
+                # The next poll of this URL continues after the key that served it.
+                self._next[url] = (self._api_keys.index(key) + 1) % len(self._api_keys)
+                return result
         if limited is not None:
             raise limited
         raise ReveAuthError
@@ -109,9 +124,7 @@ class ReveApi:
     ) -> Any:
         # Keep "*" unescaped: EVSE ids look like ES*IBD*E142206*1 and the
         # per-URL rate limit is applied on the canonical URL.
-        url = URL(f"{API_BASE_URL}{path}", encoded=True)
-        if params:
-            url = url.with_query(params)
+        url = _build_url(path, params)
         try:
             async with self._session.get(
                 url, headers={"x-api-key": key}, timeout=30
