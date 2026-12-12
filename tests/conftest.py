@@ -41,6 +41,7 @@ def mock_api():
     ):
         api = cls.return_value
         api.validate = AsyncMock()
+        api.key_count = 1
 
         async def get_evse(evse_id):
             if evse_id in api.stations:

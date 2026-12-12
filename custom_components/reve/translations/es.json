@@ -5,25 +5,32 @@
         "title": "Conectar con Reve",
         "description": "Introduce tu API key personal de Reve. Actúa como pasarela: después podrás añadir cargadores con su EVSE id.",
         "data": {
-          "api_key": "API key",
-          "rate_tier": "Plan de la API"
+          "rate_tier": "Plan de la API",
+          "api_keys": "Claves API"
         },
         "data_description": {
-          "rate_tier": "Standard keys allow 5 requests per URL and hour, special keys 100. This limits how often chargers can be polled."
+          "rate_tier": "Standard keys allow 5 requests per URL and hour, special keys 100. This limits how often chargers can be polled.",
+          "api_keys": "Añade un campo por clave API. Las peticiones se reparten por turnos entre todas, así que varias personas con sus propias claves pueden unir sus cuotas y los cargadores se actualizan más a menudo."
         }
       },
       "reauth_confirm": {
         "title": "Re-authenticate",
         "description": "The API key was rejected. Enter a valid key.",
         "data": {
-          "api_key": "API key"
+          "api_keys": "Claves API"
+        },
+        "data_description": {
+          "api_keys": "Añade un campo por clave API. Las peticiones se reparten por turnos entre todas, así que varias personas con sus propias claves pueden unir sus cuotas y los cargadores se actualizan más a menudo."
         }
       },
       "reconfigure": {
         "title": "Reconfigure Reve",
         "data": {
-          "api_key": "API key",
-          "rate_tier": "API plan"
+          "rate_tier": "API plan",
+          "api_keys": "Claves API"
+        },
+        "data_description": {
+          "api_keys": "Añade un campo por clave API. Las peticiones se reparten por turnos entre todas, así que varias personas con sus propias claves pueden unir sus cuotas y los cargadores se actualizan más a menudo."
         }
       }
     },
@@ -31,7 +38,8 @@
       "invalid_auth": "La API key fue rechazada.",
       "cannot_connect": "No se pudo conectar con la API de Reve.",
       "rate_limited": "Cuota de peticiones agotada. Inténtalo más tarde.",
-      "unknown": "Error inesperado."
+      "unknown": "Error inesperado.",
+      "no_keys": "Añade al menos una clave API."
     },
     "abort": {
       "already_configured": "This API key is already configured.",

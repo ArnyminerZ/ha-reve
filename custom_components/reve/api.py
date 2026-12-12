@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -45,14 +47,66 @@ class ReveStatus:
     last_updated: datetime | None
 
 
-class ReveApi:
-    """Client for www.mapareve.es."""
+def parse_api_keys(raw: str | list[str] | None) -> list[str]:
+    """Split user input (one key per line, or separated by commas/spaces) into unique keys."""
+    if not raw:
+        return []
+    parts = re.split(r"[\s,;]+", raw) if isinstance(raw, str) else [k.strip() for k in raw]
+    return list(dict.fromkeys(k for k in parts if k))
 
-    def __init__(self, session: ClientSession, api_key: str) -> None:
+
+DEFAULT_COOLDOWN = 60  # seconds a rate-limited key rests when the API gives no Retry-After
+
+
+class ReveApi:
+    """Client for www.mapareve.es.
+
+    Several API keys can be given: requests are spread over them in turns, so
+    every key only spends a share of its own quota. A key that gets rate limited
+    rests for a while and the others carry on; a rejected key is skipped.
+    """
+
+    def __init__(self, session: ClientSession, api_keys: str | list[str]) -> None:
         self._session = session
-        self._api_key = api_key
+        self._api_keys = parse_api_keys(api_keys)
+        if not self._api_keys:
+            raise ValueError("At least one API key is required")
+        self._next = 0
+        self._resting_until: dict[str, float] = {}
+        self._rejected: set[str] = set()
+
+    @property
+    def key_count(self) -> int:
+        return len(self._api_keys)
+
+    def _candidates(self) -> list[str]:
+        """Usable keys in turn order (rested ones first), advancing the rotation."""
+        n = len(self._api_keys)
+        order = [self._api_keys[(self._next + i) % n] for i in range(n)]
+        self._next = (self._next + 1) % n
+        now = time.monotonic()
+        usable = [k for k in order if k not in self._rejected]
+        ready = [k for k in usable if self._resting_until.get(k, 0) <= now]
+        return ready or usable
 
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        candidates = self._candidates()
+        limited: ReveRateLimitError | None = None
+        for key in candidates:
+            try:
+                return await self._get_with_key(key, path, params)
+            except ReveAuthError:
+                self._rejected.add(key)
+            except ReveRateLimitError as err:
+                self._resting_until[key] = time.monotonic() + (err.retry_after or DEFAULT_COOLDOWN)
+                limited = err
+        if limited is not None:
+            raise limited
+        raise ReveAuthError
+
+    async def _get_with_key(
+        self, key: str, path: str, params: dict[str, Any] | None = None
+    ) -> Any:
         # Keep "*" unescaped: EVSE ids look like ES*IBD*E142206*1 and the
         # per-URL rate limit is applied on the canonical URL.
         url = URL(f"{API_BASE_URL}{path}", encoded=True)
@@ -60,7 +114,7 @@ class ReveApi:
             url = url.with_query(params)
         try:
             async with self._session.get(
-                url, headers={"x-api-key": self._api_key}, timeout=30
+                url, headers={"x-api-key": key}, timeout=30
             ) as resp:
                 if resp.status in (401, 403):
                     raise ReveAuthError

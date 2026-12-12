@@ -73,7 +73,7 @@ class ReveCoordinator(DataUpdateCoordinator[dict[str, ReveStatus]]):
         ]
         minutes = max(
             entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_INTERVAL_MINUTES[tier]),
-            min_interval_minutes(tier, len(chargers)),
+            min_interval_minutes(tier, len(chargers), api.key_count),
         )
         super().__init__(
             hass,
@@ -176,7 +176,7 @@ class ReveCoordinator(DataUpdateCoordinator[dict[str, ReveStatus]]):
         if self.watches:
             interval = min(
                 self._base_interval,
-                timedelta(minutes=min_interval_minutes(self._tier, len(self.watches))),
+                timedelta(minutes=min_interval_minutes(self._tier, len(self.watches), self.api.key_count)),
             )
         else:
             interval = self._base_interval
