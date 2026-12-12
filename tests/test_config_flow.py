@@ -23,7 +23,7 @@ async def test_bad_key(hass: HomeAssistant, mock_api) -> None:
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"api_key": "x", "rate_tier": "standard"}
+        result["flow_id"], {"api_keys": ["x"], "rate_tier": "standard"}
     )
     assert result["errors"] == {"base": "invalid_auth"}
 
@@ -33,7 +33,7 @@ async def test_unknown_evse(hass: HomeAssistant, mock_api) -> None:
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"api_key": "k", "rate_tier": "standard"}
+        result["flow_id"], {"api_keys": ["k"], "rate_tier": "standard"}
     )
     entry = result["result"]
     mock_api.get_evse.side_effect = ReveNotFoundError
@@ -51,7 +51,7 @@ async def _start_charger_flow(hass, mock_api, evse_id, name=None):
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"api_key": "k", "rate_tier": "standard"}
+        result["flow_id"], {"api_keys": ["k"], "rate_tier": "standard"}
     )
     entry = result["result"]
     sub = await hass.config_entries.subentries.async_init(

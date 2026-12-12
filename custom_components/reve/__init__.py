@@ -17,7 +17,7 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.event import async_call_later
 
 from .api import ReveApi
-from .const import CONF_API_KEY, CONF_EVSE_ID, DOMAIN, SUBENTRY_TYPE_CHARGER
+from .const import CONF_API_KEY, CONF_API_KEYS, CONF_EVSE_ID, DOMAIN, SUBENTRY_TYPE_CHARGER, entry_api_keys
 from .coordinator import ReveCoordinator
 from .entity import register_charger_devices
 
@@ -41,8 +41,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ReveConfigEntry) -> bool:
-    """Set up Reve from a config entry (the API key "gateway")."""
-    api = ReveApi(async_get_clientsession(hass), entry.data[CONF_API_KEY])
+    """Set up Reve from a config entry (the API keys "gateway")."""
+    api = ReveApi(async_get_clientsession(hass), entry_api_keys(entry.data))
     coordinator = ReveCoordinator(hass, entry, api)
     await coordinator.async_load_watches()
     await coordinator.async_config_entry_first_refresh()
@@ -74,6 +74,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ReveConfigEntry) -> bool
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     register_charger_devices(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ReveConfigEntry) -> bool:
+    """Migrate the single ``api_key`` of version 1 to the ``api_keys`` list."""
+    if entry.version > 2:
+        return False
+    if entry.version == 1:
+        data = dict(entry.data)
+        key = data.pop(CONF_API_KEY, None)
+        if key and not data.get(CONF_API_KEYS):
+            data[CONF_API_KEYS] = [key]
+        hass.config_entries.async_update_entry(entry, data=data, version=2)
     return True
 
 

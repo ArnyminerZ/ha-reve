@@ -20,12 +20,13 @@ from .conftest import EVSE
 EVSE_ID = "ES*IBD*E142206*1"
 
 
-def make_entry() -> MockConfigEntry:
+def make_entry(data: dict | None = None, version: int = 2) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="Reve",
         unique_id="k",
-        data={"api_key": "secret", "rate_tier": "standard"},
+        version=version,
+        data=data or {"api_keys": ["secret"], "rate_tier": "standard"},
         subentries_data=[
             ConfigSubentryData(
                 data={
@@ -104,3 +105,14 @@ async def test_status_sensor_exposes_card_attributes(hass: HomeAssistant, mock_a
     attrs = hass.states.get("sensor.garage").attributes
     assert {"location_id", "location_name", "connectors", "watching_until"} <= set(attrs)
     assert attrs["connectors"]
+
+
+async def test_migrate_v1_api_key_to_list(hass: HomeAssistant, mock_api) -> None:
+    entry = make_entry({"api_key": "secret", "rate_tier": "standard"}, version=1)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.version == 2
+    assert entry.data["api_keys"] == ["secret"]
+    assert "api_key" not in entry.data

@@ -5,25 +5,32 @@
         "title": "Connectar amb Reve",
         "description": "Introdueix la teua API key personal de Reve. Fa de passarel·la: després podràs afegir carregadors amb el seu EVSE id.",
         "data": {
-          "api_key": "API key",
-          "rate_tier": "Pla de l'API"
+          "rate_tier": "Pla de l'API",
+          "api_keys": "Claus API"
         },
         "data_description": {
-          "rate_tier": "Les claus estàndard permeten 5 peticions per URL i hora; les especials, 100. Això limita la freqüència de consulta dels carregadors."
+          "rate_tier": "Les claus estàndard permeten 5 peticions per URL i hora; les especials, 100. Això limita la freqüència de consulta dels carregadors.",
+          "api_keys": "Afig un camp per clau API. Les peticions es reparteixen per torns entre totes, així que diverses persones amb les seues pròpies claus poden unir les quotes i els carregadors s'actualitzen més sovint."
         }
       },
       "reauth_confirm": {
         "title": "Tornar a autenticar",
         "description": "L'API key ha sigut rebutjada. Introdueix una clau vàlida.",
         "data": {
-          "api_key": "API key"
+          "api_keys": "Claus API"
+        },
+        "data_description": {
+          "api_keys": "Afig un camp per clau API. Les peticions es reparteixen per torns entre totes, així que diverses persones amb les seues pròpies claus poden unir les quotes i els carregadors s'actualitzen més sovint."
         }
       },
       "reconfigure": {
         "title": "Reconfigurar Reve",
         "data": {
-          "api_key": "API key",
-          "rate_tier": "Pla de l'API"
+          "rate_tier": "Pla de l'API",
+          "api_keys": "Claus API"
+        },
+        "data_description": {
+          "api_keys": "Afig un camp per clau API. Les peticions es reparteixen per torns entre totes, així que diverses persones amb les seues pròpies claus poden unir les quotes i els carregadors s'actualitzen més sovint."
         }
       }
     },
@@ -31,7 +38,8 @@
       "invalid_auth": "L'API key ha sigut rebutjada.",
       "cannot_connect": "No s'ha pogut connectar amb l'API de Reve.",
       "rate_limited": "S'ha esgotat la quota de peticions. Torna-ho a provar més tard.",
-      "unknown": "Error inesperat."
+      "unknown": "Error inesperat.",
+      "no_keys": "Afig almenys una clau API."
     },
     "abort": {
       "already_configured": "Aquesta API key ja està configurada.",

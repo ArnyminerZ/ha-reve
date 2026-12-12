@@ -5,25 +5,32 @@
         "title": "Connect to Reve",
         "description": "Enter your personal Reve API key. It acts as a gateway: once added, you can add chargers by their EVSE id.",
         "data": {
-          "api_key": "API key",
-          "rate_tier": "API plan"
+          "rate_tier": "API plan",
+          "api_keys": "API keys"
         },
         "data_description": {
-          "rate_tier": "Standard keys allow 5 requests per URL and hour, special keys 100. This limits how often chargers can be polled."
+          "rate_tier": "Standard keys allow 5 requests per URL and hour, special keys 100. This limits how often chargers can be polled.",
+          "api_keys": "Add one field per API key. Requests are spread over all of them in turns, so people with their own keys can pool their quotas and chargers update more often."
         }
       },
       "reauth_confirm": {
         "title": "Re-authenticate",
         "description": "The API key was rejected. Enter a valid key.",
         "data": {
-          "api_key": "API key"
+          "api_keys": "API keys"
+        },
+        "data_description": {
+          "api_keys": "Add one field per API key. Requests are spread over all of them in turns, so people with their own keys can pool their quotas and chargers update more often."
         }
       },
       "reconfigure": {
         "title": "Reconfigure Reve",
         "data": {
-          "api_key": "API key",
-          "rate_tier": "API plan"
+          "rate_tier": "API plan",
+          "api_keys": "API keys"
+        },
+        "data_description": {
+          "api_keys": "Add one field per API key. Requests are spread over all of them in turns, so people with their own keys can pool their quotas and chargers update more often."
         }
       }
     },
@@ -31,7 +38,8 @@
       "invalid_auth": "The API key was rejected.",
       "cannot_connect": "Could not reach the Reve API.",
       "rate_limited": "The API request quota is exhausted. Try again later.",
-      "unknown": "Unexpected error."
+      "unknown": "Unexpected error.",
+      "no_keys": "Add at least one API key."
     },
     "abort": {
       "already_configured": "This API key is already configured.",

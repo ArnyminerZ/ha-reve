@@ -41,9 +41,10 @@ from .api import (
     ReveError,
     ReveNotFoundError,
     ReveRateLimitError,
+    parse_api_keys,
 )
 from .const import (
-    CONF_API_KEY,
+    CONF_API_KEYS,
     CONF_CONNECTORS,
     CONF_COORDINATES,
     CONF_EVSE_ID,
@@ -59,6 +60,7 @@ from .const import (
     SUBENTRY_TYPE_CHARGER,
     TIER_SPECIAL,
     TIER_STANDARD,
+    entry_api_keys,
     min_interval_minutes,
 )
 
@@ -74,29 +76,36 @@ TIER_SELECTOR = SelectSelector(
 )
 
 
-async def _validate_key(hass, api_key: str) -> str | None:
-    """Return an error key, or None when the key works."""
-    try:
-        await ReveApi(async_get_clientsession(hass), api_key).validate()
-    except ReveAuthError:
-        return "invalid_auth"
-    except ReveRateLimitError:
-        return "rate_limited"
-    except ReveConnectionError:
-        return "cannot_connect"
-    except ReveError:
-        return "unknown"
+KEYS_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD, multiple=True))
+
+
+async def _validate_keys(hass, api_keys: list[str]) -> str | None:
+    """Return an error key, or None when every key works."""
+    if not api_keys:
+        return "no_keys"
+    for key in api_keys:
+        try:
+            await ReveApi(async_get_clientsession(hass), key).validate()
+        except ReveAuthError:
+            return "invalid_auth"
+        except ReveRateLimitError:
+            return "rate_limited"
+        except ReveConnectionError:
+            return "cannot_connect"
+        except ReveError:
+            return "unknown"
     return None
 
 
-def _key_id(api_key: str) -> str:
-    return hashlib.sha256(api_key.encode()).hexdigest()[:16]
+def _keys_id(api_keys: list[str]) -> str:
+    joined = "\n".join(sorted(api_keys))
+    return hashlib.sha256(joined.encode()).hexdigest()[:16]
 
 
 class ReveConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the hub (API key) flow."""
 
-    VERSION = 1
+    VERSION = 2
 
     @classmethod
     @callback
@@ -113,16 +122,16 @@ class ReveConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            key = user_input[CONF_API_KEY].strip()
-            await self.async_set_unique_id(_key_id(key))
+            keys = parse_api_keys(user_input[CONF_API_KEYS])
+            await self.async_set_unique_id(_keys_id(keys))
             self._abort_if_unique_id_configured()
-            if error := await _validate_key(self.hass, key):
+            if error := await _validate_keys(self.hass, keys):
                 errors["base"] = error
             else:
                 return self.async_create_entry(
                     title="Reve",
                     data={
-                        CONF_API_KEY: key,
+                        CONF_API_KEYS: keys,
                         CONF_RATE_TIER: user_input[CONF_RATE_TIER],
                     },
                 )
@@ -130,9 +139,7 @@ class ReveConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_API_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
+                    vol.Required(CONF_API_KEYS): KEYS_SELECTOR,
                     vol.Required(CONF_RATE_TIER, default=TIER_STANDARD): TIER_SELECTOR,
                 }
             ),
@@ -147,22 +154,23 @@ class ReveConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            key = user_input[CONF_API_KEY].strip()
-            if error := await _validate_key(self.hass, key):
+            keys = parse_api_keys(user_input[CONF_API_KEYS])
+            if error := await _validate_keys(self.hass, keys):
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(
                     self._get_reauth_entry(),
-                    unique_id=_key_id(key),
-                    data_updates={CONF_API_KEY: key},
+                    unique_id=_keys_id(keys),
+                    data_updates={CONF_API_KEYS: keys},
                 )
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_API_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    )
+                    vol.Required(
+                        CONF_API_KEYS,
+                        default=entry_api_keys(self._get_reauth_entry().data),
+                    ): KEYS_SELECTOR
                 }
             ),
             errors=errors,
@@ -174,15 +182,15 @@ class ReveConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            key = user_input[CONF_API_KEY].strip()
-            if error := await _validate_key(self.hass, key):
+            keys = parse_api_keys(user_input[CONF_API_KEYS])
+            if error := await _validate_keys(self.hass, keys):
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(
                     entry,
-                    unique_id=_key_id(key),
+                    unique_id=_keys_id(keys),
                     data_updates={
-                        CONF_API_KEY: key,
+                        CONF_API_KEYS: keys,
                         CONF_RATE_TIER: user_input[CONF_RATE_TIER],
                     },
                 )
@@ -190,9 +198,9 @@ class ReveConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_API_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
+                    vol.Required(
+                        CONF_API_KEYS, default=entry_api_keys(entry.data)
+                    ): KEYS_SELECTOR,
                     vol.Required(
                         CONF_RATE_TIER,
                         default=entry.data.get(CONF_RATE_TIER, TIER_STANDARD),
@@ -275,7 +283,7 @@ class ChargerSubentryFlow(ConfigSubentryFlow):
         self._location: dict[str, Any] | None = None
 
     def _api(self) -> ReveApi:
-        return ReveApi(async_get_clientsession(self.hass), self._get_entry().data[CONF_API_KEY])
+        return ReveApi(async_get_clientsession(self.hass), entry_api_keys(self._get_entry().data))
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         errors: dict[str, str] = {}
@@ -410,7 +418,7 @@ class ReveOptionsFlow(OptionsFlow):
         chargers = sum(
             1 for s in entry.subentries.values() if s.subentry_type == SUBENTRY_TYPE_CHARGER
         )
-        minimum = min_interval_minutes(tier, chargers)
+        minimum = min_interval_minutes(tier, chargers, len(entry_api_keys(entry.data)))
         if user_input is not None:
             return self.async_create_entry(
                 data={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
